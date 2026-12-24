@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useState} from 'react';
+import React,{useEffect,useState} from 'react';
 import{createRoot}from'react-dom/client';
 import'./style.css';
 
@@ -24,7 +24,7 @@ function App(){
  const doneToday=id=>data.completions.some(c=>c.questId===id&&c.date===today());
  const addEntry=()=>{if(!title.trim()&&!details.trim())return setNotice('Write what you did first.');update(d=>d.entries.unshift({id:uid(),date:selected,title:title.trim()||'Daily update',details:details.trim(),category}));setTitle('');setDetails('');setNotice('Entry saved on this device.')};
  const completeQuest=q=>{if(doneToday(q.id))return setNotice('This quest is already completed today.');update(d=>{d.completions.push({id:uid(),questId:q.id,title:q.title,date:today(),xp:q.xp,coins:q.coins});d.xp+=q.xp;d.coins+=q.coins});setNotice(`Quest completed · +${q.xp} XP · +${q.coins} Coins`)};
- const range=useMemo(()=>{const d=new Date(selected+'T12:00:00');if(period==='ALL')return{start:'0000-01-01',end:'9999-12-31',name:'ALL TIME'};if(period==='DAY')return{start:selected,end:selected,name:label(selected)};if(period==='WEEK'){const a=new Date(d);a.setDate(d.getDate()-((d.getDay()+6)%7));const b=new Date(a);b.setDate(a.getDate()+6);return{start:key(a),end:key(b),name:`${label(key(a))} — ${label(key(b))}`}}if(period==='MONTH')return{start:key(new Date(d.getFullYear(),d.getMonth(),1)),end:key(new Date(d.getFullYear(),d.getMonth()+1,0)),name:d.toLocaleDateString(undefined,{month:'long',year:'numeric'})};return{start:`${d.getFullYear()}-01-01`,end:`${d.getFullYear()}-12-31`,name:String(d.getFullYear())}},[selected,period]);
+ const range=(()=>{const d=new Date(selected+'T12:00:00');if(period==='ALL')return{start:'0000-01-01',end:'9999-12-31',name:'ALL TIME'};if(period==='DAY')return{start:selected,end:selected,name:label(selected)};if(period==='WEEK'){const a=new Date(d);a.setDate(d.getDate()-((d.getDay()+6)%7));const b=new Date(a);b.setDate(a.getDate()+6);return{start:key(a),end:key(b),name:`${label(key(a))} — ${label(key(b))}`}}if(period==='MONTH')return{start:key(new Date(d.getFullYear(),d.getMonth(),1)),end:key(new Date(d.getFullYear(),d.getMonth()+1,0)),name:d.toLocaleDateString(undefined,{month:'long',year:'numeric'})};return{start:`${d.getFullYear()}-01-01`,end:`${d.getFullYear()}-12-31`,name:String(d.getFullYear())}})();
  const entries=data.entries.filter(e=>e.date>=range.start&&e.date<=range.end),comps=data.completions.filter(c=>c.date>=range.start&&c.date<=range.end),days=[...new Set([...entries.map(e=>e.date),...comps.map(c=>c.date)])].sort((a,b)=>b.localeCompare(a));
  const sumXP=comps.reduce((s,c)=>s+c.xp,0),sumCoins=comps.reduce((s,c)=>s+c.coins,0);
  const calendar=(()=>{const d=new Date(selected+'T12:00:00'),first=new Date(d.getFullYear(),d.getMonth(),1),start=new Date(d.getFullYear(),d.getMonth(),1-((first.getDay()+6)%7));return Array.from({length:42},(_,i)=>{const x=new Date(start);x.setDate(start.getDate()+i);return key(x)})})();
@@ -49,4 +49,13 @@ function App(){
  <Panel><div className="backup"><div><b>YOUR DATA</b><p className="muted">Stored locally in this browser. Export backups regularly.</p></div><button className="actionsmall" onClick={exportBackup}>EXPORT BACKUP</button><label className="actionsmall filelabel">IMPORT<input type="file" accept="application/json" onChange={importBackup}/></label></div></Panel>
  </main><footer>PRIVATE BY DESIGN · SAVED ON THIS DEVICE</footer></div>
 }
-createRoot(document.getElementById('root')).render(<App/>);
+class AppErrorBoundary extends React.Component {
+ constructor(props){super(props);this.state={error:null};}
+ static getDerivedStateFromError(error){return {error};}
+ componentDidCatch(error,info){console.error('LIFE RPG render error:',error,info);}
+ render(){
+  if(this.state.error)return <div className="fatal-error"><div className="fatal-card"><div className="fatal-title">LIFE RPG COULD NOT START</div><p>The app hit an unexpected error while rendering.</p><pre>{String(this.state.error?.message||this.state.error)}</pre><button onClick={()=>window.location.reload()}>RELOAD APP</button></div></div>;
+  return this.props.children;
+ }
+}
+createRoot(document.getElementById('root')).render(<AppErrorBoundary><App/></AppErrorBoundary>);
